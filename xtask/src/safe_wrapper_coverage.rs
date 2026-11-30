@@ -12,6 +12,22 @@ use crate::rust_item_parsing::mentions_whole_word;
 /// MLX-C functions no safe code calls, each with why nobody needs them directly.
 const FUNCTIONS_WITHOUT_SAFE_WRAPPER: &[(&str, &str)] = &[
     (
+        "mlx_array_data_bfloat16",
+        "declared for 64-bit ARM only; to_vec_bf16_bits reads the same bits on every host through mlx_array_data_uint16",
+    ),
+    (
+        "mlx_array_data_float16",
+        "declared for 64-bit ARM only; to_vec_f16_bits reads the same bits on every host through mlx_array_data_uint16",
+    ),
+    (
+        "mlx_array_item_bfloat16",
+        "declared for 64-bit ARM only; item_bf16_bits reads the same bits on every host through mlx_array_item_uint16",
+    ),
+    (
+        "mlx_array_item_float16",
+        "declared for 64-bit ARM only; item_f16_bits reads the same bits on every host through mlx_array_item_uint16",
+    ),
+    (
         "mlx_array_new_data_managed",
         "MlxArray::from_managed_buffer owns its buffer through the payload variant",
     ),

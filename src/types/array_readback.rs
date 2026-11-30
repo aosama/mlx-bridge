@@ -207,37 +207,35 @@ impl MlxArray {
 
     /// Copies the evaluated float16 storage into Rust memory as raw bits.
     ///
-    /// Only on 64-bit ARM, mirroring the float16 guard in the vendored
-    /// `mlx/c/half.h`.
+    /// Available on every target. MLX-C declares its typed float16 accessor
+    /// for 64-bit ARM only (`mlx/c/half.h`), but the bits never need the C
+    /// half type: MLX's data accessors reinterpret the storage as the type
+    /// asked for, so the uint16 accessor returns the same two bytes an
+    /// element, unconverted, on any host.
     ///
     /// # Errors
-    /// Returns the captured MLX-C description when the copy fails.
-    #[cfg(target_arch = "aarch64")]
+    /// Returns the captured MLX-C description when the array is not float16
+    /// or the copy fails.
     pub fn to_vec_f16_bits(&self) -> Result<Vec<u16>, MlxCError> {
-        let half_values = self.copy_host_values(
+        self.copy_host_values(
             MlxDtype::Float16,
-            raw::mlx_array_data_float16,
+            raw::mlx_array_data_uint16,
             "copy an MLX float16 array",
-        )?;
-        let mut half_bits = Vec::with_capacity(half_values.len());
-        for half_value in half_values {
-            half_bits.push(half_value.0);
-        }
-        Ok(half_bits)
+        )
     }
 
     /// Copies the evaluated bfloat16 storage into Rust memory as raw bits.
     ///
-    /// Only on 64-bit ARM, mirroring the bfloat16 guard in the vendored
-    /// `mlx/c/half.h`.
+    /// Available on every target, through the uint16 accessor for the reason
+    /// `to_vec_f16_bits` gives.
     ///
     /// # Errors
-    /// Returns the captured MLX-C description when the copy fails.
-    #[cfg(target_arch = "aarch64")]
+    /// Returns the captured MLX-C description when the array is not bfloat16
+    /// or the copy fails.
     pub fn to_vec_bf16_bits(&self) -> Result<Vec<u16>, MlxCError> {
         self.copy_host_values(
             MlxDtype::BFloat16,
-            raw::mlx_array_data_bfloat16,
+            raw::mlx_array_data_uint16,
             "copy an MLX bfloat16 array",
         )
     }

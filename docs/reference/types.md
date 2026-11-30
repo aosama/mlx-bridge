@@ -431,7 +431,7 @@ pub fn item_f16_bits(&self) -> Result<u16, MlxCError>
 
 Copies the float16 scalar value as raw bits.
 
-Only on 64-bit ARM: the vendored `mlx/c/half.h` declares the float16 entry points under `defined(__ARM_FEATURE_FP16_SCALAR_ARITHMETIC) || defined(__aarch64__)`, so the bridge mirrors that availability.
+Available on every target: MLX's `item` reinterprets the element as the type asked for, so the uint16 entry point returns the float16 bits unconverted, where the typed float16 entry point in `mlx/c/half.h` exists for 64-bit ARM only.
 
 **Errors:** Returns the captured MLX-C description when the read fails.
 
@@ -441,9 +441,7 @@ Only on 64-bit ARM: the vendored `mlx/c/half.h` declares the float16 entry point
 pub fn item_bf16_bits(&self) -> Result<u16, MlxCError>
 ```
 
-Copies the bfloat16 scalar value as raw bits.
-
-Only on 64-bit ARM, mirroring the `__bf16` guard in the vendored `mlx/c/half.h`.
+Copies the bfloat16 scalar value as raw bits, on every target, for the reason `item_f16_bits` gives.
 
 **Errors:** Returns the captured MLX-C description when the read fails.
 
@@ -717,9 +715,9 @@ pub fn to_vec_f16_bits(&self) -> Result<Vec<u16>, MlxCError>
 
 Copies the evaluated float16 storage into Rust memory as raw bits.
 
-Only on 64-bit ARM, mirroring the float16 guard in the vendored `mlx/c/half.h`.
+Available on every target. MLX-C declares its typed float16 accessor for 64-bit ARM only (`mlx/c/half.h`), but the bits never need the C half type: MLX's data accessors reinterpret the storage as the type asked for, so the uint16 accessor returns the same two bytes an element, unconverted, on any host.
 
-**Errors:** Returns the captured MLX-C description when the copy fails.
+**Errors:** Returns the captured MLX-C description when the array is not float16 or the copy fails.
 
 ### `MlxArray::to_vec_bf16_bits`
 
@@ -729,9 +727,9 @@ pub fn to_vec_bf16_bits(&self) -> Result<Vec<u16>, MlxCError>
 
 Copies the evaluated bfloat16 storage into Rust memory as raw bits.
 
-Only on 64-bit ARM, mirroring the bfloat16 guard in the vendored `mlx/c/half.h`.
+Available on every target, through the uint16 accessor for the reason `to_vec_f16_bits` gives.
 
-**Errors:** Returns the captured MLX-C description when the copy fails.
+**Errors:** Returns the captured MLX-C description when the array is not bfloat16 or the copy fails.
 
 ### `MlxArray::is_row_contiguous`
 

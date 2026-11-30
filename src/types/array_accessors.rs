@@ -324,39 +324,39 @@ impl MlxArray {
 
     /// Copies the float16 scalar value as raw bits.
     ///
-    /// Only on 64-bit ARM: the vendored `mlx/c/half.h` declares the float16
-    /// entry points under `defined(__ARM_FEATURE_FP16_SCALAR_ARITHMETIC) ||
-    /// defined(__aarch64__)`, so the bridge mirrors that availability.
+    /// Available on every target: MLX's `item` reinterprets the element as
+    /// the type asked for, so the uint16 entry point returns the float16
+    /// bits unconverted, where the typed float16 entry point in
+    /// `mlx/c/half.h` exists for 64-bit ARM only.
     ///
     /// # Errors
     /// Returns the captured MLX-C description when the read fails.
-    #[cfg(target_arch = "aarch64")]
     pub fn item_f16_bits(&self) -> Result<u16, MlxCError> {
-        self.require_dtype(MlxDtype::Float16, "read an MLX float16 scalar")?;
-        let mut value = raw::__BindgenFloat16(0);
-        // SAFETY: The output pointer is valid writable storage and the guard
-        // above established this live array's element type.
-        let status = unsafe { raw::mlx_array_item_float16(&mut value, self.raw_array) };
-        check_status(status, "read an MLX float16 scalar")?;
-        Ok(value.0)
+        self.item_half_precision_bits(MlxDtype::Float16, "read an MLX float16 scalar")
     }
 
-    /// Copies the bfloat16 scalar value as raw bits.
-    ///
-    /// Only on 64-bit ARM, mirroring the `__bf16` guard in the vendored
-    /// `mlx/c/half.h`.
+    /// Copies the bfloat16 scalar value as raw bits, on every target, for
+    /// the reason `item_f16_bits` gives.
     ///
     /// # Errors
     /// Returns the captured MLX-C description when the read fails.
-    #[cfg(target_arch = "aarch64")]
     pub fn item_bf16_bits(&self) -> Result<u16, MlxCError> {
-        self.require_dtype(MlxDtype::BFloat16, "read an MLX bfloat16 scalar")?;
-        let mut value: u16 = 0;
-        // SAFETY: The output pointer is valid writable storage and the guard
-        // above established this live array's element type.
-        let status = unsafe { raw::mlx_array_item_bfloat16(&mut value, self.raw_array) };
-        check_status(status, "read an MLX bfloat16 scalar")?;
-        Ok(value)
+        self.item_half_precision_bits(MlxDtype::BFloat16, "read an MLX bfloat16 scalar")
+    }
+
+    fn item_half_precision_bits(
+        &self,
+        half_dtype: MlxDtype,
+        operation: &'static str,
+    ) -> Result<u16, MlxCError> {
+        self.require_dtype(half_dtype, operation)?;
+        let mut half_bits: u16 = 0;
+        // SAFETY: The output pointer is valid writable storage, and the guard
+        // above established that this live array's elements are two bytes
+        // wide, the width the uint16 entry point reads.
+        let status = unsafe { raw::mlx_array_item_uint16(&mut half_bits, self.raw_array) };
+        check_status(status, operation)?;
+        Ok(half_bits)
     }
 
     /// Fails unless this populated array holds exactly `expected_dtype`.

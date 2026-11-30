@@ -8,7 +8,7 @@ mod bridge_fixtures;
 use bridge_fixtures::{
     assert_floats_close, bools_of, float_array, floats_of, gpu_context, int_array, ints_of,
 };
-use mlx_bridge::{MlxArray, MlxDtype};
+use mlx_bridge::{MlxArray, MlxBindingsContext, MlxDtype};
 
 #[test]
 fn should_keep_a_retained_handle_readable_after_its_source_drops() {
@@ -150,13 +150,25 @@ fn should_refuse_every_vector_read_with_the_wrong_element_type() {
     assert!(single_precision.to_vec_u32().is_err());
     assert!(single_precision.to_vec_u64().is_err());
     assert!(single_precision.to_vec_bool().is_err());
-    // The half-precision readers exist only on 64-bit ARM, like the
-    // vendored mlx/c/half.h entry points they call.
-    #[cfg(target_arch = "aarch64")]
-    {
-        assert!(single_precision.to_vec_f16_bits().is_err());
-        assert!(single_precision.to_vec_bf16_bits().is_err());
-    }
+    assert!(single_precision.to_vec_f16_bits().is_err());
+    assert!(single_precision.to_vec_bf16_bits().is_err());
+    // The half-precision readers go through the uint16 accessor, so a real
+    // uint16 array must still be refused, as must each half type for the other.
+    let unsigned_shorts = MlxArray::from_u16(&[1], &[1]).unwrap();
+    assert!(unsigned_shorts.to_vec_f16_bits().is_err());
+    assert!(unsigned_shorts.to_vec_bf16_bits().is_err());
+    assert!(
+        MlxArray::from_f16_bits(&[1], &[1])
+            .unwrap()
+            .to_vec_bf16_bits()
+            .is_err()
+    );
+    assert!(
+        MlxArray::from_bf16_bits(&[1], &[1])
+            .unwrap()
+            .to_vec_f16_bits()
+            .is_err()
+    );
     assert!(int_array(&[1], &[1]).to_vec_f32().is_err());
 }
 
@@ -178,13 +190,14 @@ fn should_refuse_every_scalar_read_with_the_wrong_element_type() {
     assert!(single_precision.item_u64().is_err());
     assert!(single_precision.item_bool().is_err());
     assert!(single_precision.item_complex().is_err());
-    // The half-precision readers exist only on 64-bit ARM, like the
-    // vendored mlx/c/half.h entry points they call.
-    #[cfg(target_arch = "aarch64")]
-    {
-        assert!(single_precision.item_f16_bits().is_err());
-        assert!(single_precision.item_bf16_bits().is_err());
-    }
+    assert!(single_precision.item_f16_bits().is_err());
+    assert!(single_precision.item_bf16_bits().is_err());
+    assert!(
+        MlxArray::from_u16(&[1], &[1])
+            .unwrap()
+            .item_f16_bits()
+            .is_err()
+    );
 }
 
 #[test]
@@ -380,8 +393,86 @@ fn should_round_trip_integer_element_types_through_their_typed_readers() {
     assert_eq!(signed_longs.to_vec_i64().unwrap(), vec![1, 2]);
 }
 
-// The half-precision readers exist only on 64-bit ARM.
-#[cfg(target_arch = "aarch64")]
+/// Zero, negative zero, one, infinity, a NaN payload, a subnormal and two
+/// high patterns: the readers promise bits, so none may be normalized.
+const HALF_PRECISION_BIT_PATTERNS: [u16; 8] = [
+    0x0000, 0x8000, 0x3C00, 0x7C00, 0x7E01, 0x0001, 0xFBFF, 0x7FFF,
+];
+
+#[test]
+fn should_read_every_half_precision_bit_pattern_unchanged() {
+    gpu_context();
+    let pattern_count = [HALF_PRECISION_BIT_PATTERNS.len() as i32];
+    let halves = MlxArray::from_f16_bits(&HALF_PRECISION_BIT_PATTERNS, &pattern_count).unwrap();
+    let brain_floats =
+        MlxArray::from_bf16_bits(&HALF_PRECISION_BIT_PATTERNS, &pattern_count).unwrap();
+
+    assert_eq!(
+        halves.to_vec_f16_bits().unwrap(),
+        HALF_PRECISION_BIT_PATTERNS
+    );
+    assert_eq!(
+        brain_floats.to_vec_bf16_bits().unwrap(),
+        HALF_PRECISION_BIT_PATTERNS
+    );
+}
+
+#[test]
+fn should_read_a_transposed_half_precision_matrix_in_logical_order() {
+    let context = gpu_context();
+    let stored_bits = [0x3C00_u16, 0x4000, 0x4200, 0x4400];
+    let logical_order = [
+        stored_bits[0],
+        stored_bits[2],
+        stored_bits[1],
+        stored_bits[3],
+    ];
+
+    let halves = MlxArray::from_f16_bits(&stored_bits, &[2, 2]).unwrap();
+    let transposed_halves = context.transpose(&halves).unwrap();
+    assert_eq!(transposed_halves.to_vec_f16_bits().unwrap(), logical_order);
+
+    let brain_floats = MlxArray::from_bf16_bits(&stored_bits, &[2, 2]).unwrap();
+    let transposed_brain_floats = context.transpose(&brain_floats).unwrap();
+    assert_eq!(
+        transposed_brain_floats.to_vec_bf16_bits().unwrap(),
+        logical_order
+    );
+}
+
+#[test]
+fn should_read_an_empty_half_precision_array_as_no_bits() {
+    gpu_context();
+    let no_halves = MlxArray::from_f16_bits(&[], &[0]).unwrap();
+    let no_brain_floats = MlxArray::from_bf16_bits(&[], &[0]).unwrap();
+
+    assert_eq!(no_halves.to_vec_f16_bits().unwrap(), Vec::<u16>::new());
+    assert_eq!(
+        no_brain_floats.to_vec_bf16_bits().unwrap(),
+        Vec::<u16>::new()
+    );
+}
+
+#[test]
+fn should_read_a_transposed_half_precision_matrix_on_the_cpu_stream() {
+    gpu_context();
+    let cpu_context = MlxBindingsContext::on_cpu().expect("the CPU stream should exist");
+    let stored_bits = [0x3C00_u16, 0x4000, 0x4200, 0x4400];
+    let halves = MlxArray::from_f16_bits(&stored_bits, &[2, 2]).unwrap();
+
+    let transposed_halves = cpu_context.transpose(&halves).unwrap();
+
+    assert_eq!(
+        transposed_halves.to_vec_f16_bits().unwrap(),
+        [
+            stored_bits[0],
+            stored_bits[2],
+            stored_bits[1],
+            stored_bits[3]
+        ]
+    );
+}
+
 #[test]
 fn should_read_half_precision_values_as_their_raw_bits() {
     let context = gpu_context();
