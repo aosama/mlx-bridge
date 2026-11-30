@@ -41,7 +41,7 @@ A shared BLAS outside the loader's default directories links, but your binary wi
 
 Without a GPU backend there is no GPU stream, so open contexts with `MlxBindingsContext::on_cpu()` instead of `MlxBindingsContext::new()`, which the examples in these guides use and which fails on Linux. The crate's compiled graphs, such as `MlxCompiledSwiGlu`, record their operations on the GPU stream when MLX has a GPU backend and on the CPU stream when it has none. They choose this themselves, not from the context that applies them, so on a Mac they run on the GPU even when applied through a context built with `on_cpu()`.
 
-The header parse is the same on every host and describes the Apple silicon ABI, so the float16 and bfloat16 array accessors exist only when the crate is compiled for `aarch64`.
+The header parse is the same on every host and describes the Apple silicon ABI, so the raw float16 and bfloat16 entry points of `mlx/c/half.h` are bound only when the crate is compiled for `aarch64`. The safe readers (`to_vec_f16_bits`, `to_vec_bf16_bits`, `item_f16_bits`, `item_bf16_bits`) do not use them: they read the same bits through the uint16 entry points, and exist on every host.
 
 ## Bindings-only mode
 
@@ -49,7 +49,7 @@ If your project manages its own native image, such as a patched MLX fork, turn o
 
 ```toml
 [dependencies]
-mlx-bridge = { version = "0.32.5-alpha.1", default-features = false }
+mlx-bridge = { version = "0.32.5-alpha.2", default-features = false }
 ```
 
 Declarations, wrappers, and error handling are identical.

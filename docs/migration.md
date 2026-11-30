@@ -1,6 +1,10 @@
-# Migrating to 0.32.5-alpha.1
+# Migrating to 0.32.5-alpha.2
 
-This release moves to MLX `v0.32.5` and changes no existing Rust API. Cargo does not move a `0.32.4-alpha.N` requirement to a pre-release of another version on its own, so change the requirement in `Cargo.toml` to `0.32.5-alpha.1`. Coming from `alpha.5` or earlier, the sections below this one apply as well.
+This release changes no existing Rust API. Cargo does not move a pre-release requirement on its own, so change the requirement in `Cargo.toml` to `0.32.5-alpha.2`. Coming from a `0.32.4` release, the sections below this one apply as well.
+
+## Moving to 0.32.5-alpha.2
+
+**The half-precision bit readers exist on every host.** `to_vec_f16_bits`, `to_vec_bf16_bits`, `item_f16_bits`, and `item_bf16_bits` were compiled for 64-bit ARM only. They now compile everywhere and return the same bits. If you wrote your own fallback for other hosts, such as a uint16 `view` of the array, or wrapped calls in `#[cfg(target_arch = "aarch64")]`, you can remove it. The native pair is unchanged, so nothing recompiles.
 
 ## Moving to 0.32.5-alpha.1
 

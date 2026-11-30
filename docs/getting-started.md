@@ -13,7 +13,7 @@ If Cargo stops with "requires rustc 1.101", your toolchain is older than the cra
 Pre-releases are never selected automatically, so name the version:
 
 ```bash
-cargo add mlx-bridge@0.32.5-alpha.1
+cargo add mlx-bridge@0.32.5-alpha.2
 ```
 
 The first build downloads the pinned MLX and MLX-C sources, verifies their SHA-256 checksums, and compiles them once into a shared folder under `~/.cache/mlx-bridge/native/`. Every project on the machine then reuses that build. Your binaries link it statically, so they load no MLX libraries at run time, though they do read Metal kernels from that folder. See [Native build](native-build.md) for the details and alternatives.
