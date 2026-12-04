@@ -105,6 +105,8 @@ verify = "xtask verify"
 # module family. --workspace includes xtask's contracts. Suites prove this
 # repository's translation layer, not MLX's semantics: CONTRIBUTING.md states
 # the scope rule. Install the runner once with `cargo install cargo-nextest`.
+# CI splits this suite across two macOS runners; to reproduce one runner's
+# share, `cargo native-test --partition slice:1/2` (or slice:2/2).
 native-test = "nextest run --workspace"
 # Nextest skips documentation tests, so the examples in docs/ and in doc comments
 # run here. Run this as well as native-test before pushing.

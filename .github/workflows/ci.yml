@@ -66,14 +66,20 @@ jobs:
           packages: libclang-dev libc6-dev
           version: mlx-bridge-v1
       # The pinned nightly restores instead of downloading, so a run does not
-      # depend on the Rust distribution servers.
+      # depend on the Rust distribution servers. Only the nightly directory is
+      # cached: the runner images preinstall a stable toolchain beside it, and
+      # caching the whole toolchains directory stored that too (691 MB of a
+      # macOS entry's 1.1 GB unpacked) for every job to restore over the copy
+      # the image already has. The glob follows the nightly channel pinned in
+      # rust-toolchain.toml; a pin to another channel must change it here and
+      # in the other jobs, or the save finds nothing and every run downloads.
       - name: Restore the Rust toolchain
         id: rust-toolchain-cache
         uses: ./.github/actions/mlx-bridge-cache
         with:
           operation: restore
           owner: rust-toolchain
-          path: ~/.rustup/toolchains
+          path: ~/.rustup/toolchains/nightly-*
           key: mlx-bridge-v1-rust-toolchain-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
       # `rustup show` installs the toolchain pinned by rust-toolchain.toml.
       - name: Activate the pinned toolchain
@@ -88,7 +94,7 @@ jobs:
         with:
           operation: save
           owner: rust-toolchain
-          path: ~/.rustup/toolchains
+          path: ~/.rustup/toolchains/nightly-*
           key: mlx-bridge-v1-rust-toolchain-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
       # The sccache directory is pinned explicitly, under the same
       # ~/.cache/mlx-bridge prefix the native pair uses, so the cache
@@ -195,17 +201,38 @@ jobs:
           path: ~/.cache/mlx-bridge/sccache
           key: mlx-bridge-v1-sccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
 
+  # The macOS journey is the critical path of every run, and its tests are
+  # CPU-bound: on the three-core runner, 3, 6 and 9 nextest threads finished
+  # the suite in 39.5 s, 39.5 s and 41.3 s. Only more runners shorten it, so
+  # the suite runs as two nextest slices and the documentation tests as a
+  # third lane, each on its own runner. Every lane still adopts the crate
+  # exactly as before: same caches, same pair, no configuration. slice
+  # deals tests out one at a time across the whole run, which balances the
+  # slices better than count, which deals per test binary.
   native:
-    name: Adopt, build, and test — the one macOS journey
+    name: macOS journey — ${{ matrix.lane_title }}
     runs-on: macos-latest
-    # The hard limit: a warm run takes about two minutes, and a full compile of
-    # the pinned pair, as in the cold-native gate, must also fit.
+    # The hard limit: a warm lane takes about a minute and a half, and a full
+    # compile of the pinned pair, as in the cold-native gate, must also fit.
     timeout-minutes: 10
-    # Pruning surplus caches needs actions:write; everything else this job
-    # touches stays read-only.
-    permissions:
-      contents: read
-      actions: write
+    strategy:
+      # One run reports every failing lane, as the ci nextest profile reports
+      # every failing test.
+      fail-fast: false
+      matrix:
+        include:
+          - lane_title: tests, slice 1 of 2
+            test_partition: slice:1/2
+            runs_documentation_tests: false
+            owns_cache_saves: true
+          - lane_title: tests, slice 2 of 2
+            test_partition: slice:2/2
+            runs_documentation_tests: false
+            owns_cache_saves: false
+          - lane_title: documentation tests
+            test_partition: ''
+            runs_documentation_tests: true
+            owns_cache_saves: false
     env:
       RUSTC_WRAPPER: sccache
     steps:
@@ -215,24 +242,25 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       # The pinned nightly restores instead of downloading, so a run does not
-      # depend on the Rust distribution servers.
+      # depend on the Rust distribution servers. Only the nightly directory
+      # is cached; the lint job's restore step explains why.
       - name: Restore the Rust toolchain
         id: rust-toolchain-cache
         uses: ./.github/actions/mlx-bridge-cache
         with:
           operation: restore
           owner: rust-toolchain
-          path: ~/.rustup/toolchains
+          path: ~/.rustup/toolchains/nightly-*
           key: mlx-bridge-v1-rust-toolchain-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
       - name: Activate the pinned toolchain
         run: rustup show
       - name: Save the Rust toolchain
-        if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch && steps.rust-toolchain-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && matrix.owns_cache_saves && github.ref_name == github.event.repository.default_branch && steps.rust-toolchain-cache.outputs.cache-hit != 'true' }}
         uses: ./.github/actions/mlx-bridge-cache
         with:
           operation: save
           owner: rust-toolchain
-          path: ~/.rustup/toolchains
+          path: ~/.rustup/toolchains/nightly-*
           key: mlx-bridge-v1-rust-toolchain-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
       - name: Pin the sccache directory
         run: printf 'SCCACHE_DIR=%s\n' "$HOME/.cache/mlx-bridge/sccache" >> "$GITHUB_ENV"
@@ -283,9 +311,11 @@ jobs:
       # time limit, losing this compile would make the next run compile again
       # and hit the same limit. Saved only when the build succeeded: an entry
       # saved after a failure hits exactly on the next run of this ref, which
-      # then skips the save, so the good pair would never be stored.
+      # then skips the save, so the good pair would never be stored. One lane
+      # saves for all: the lanes compute the same keys, and parallel saves of
+      # one key race, with every save but the first rejected.
       - name: Save the compiled pinned pair
-        if: ${{ success() && steps.native-pair-cache.outputs.cache-hit != 'true' }}
+        if: ${{ success() && matrix.owns_cache_saves && steps.native-pair-cache.outputs.cache-hit != 'true' }}
         uses: ./.github/actions/mlx-bridge-cache
         with:
           operation: save
@@ -296,6 +326,7 @@ jobs:
       # action commit; fallback: none forbids a silent source build if the
       # pinned release is absent.
       - name: Provision pinned cargo-nextest
+        if: ${{ matrix.test_partition != '' }}
         timeout-minutes: 1
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
@@ -307,20 +338,25 @@ jobs:
       # script must find the machine-shared prefix the step above built — the
       # adopter experience, proven.
       - name: Compile the test binaries
+        if: ${{ matrix.test_partition != '' }}
         timeout-minutes: 3
         run: cargo nextest run --workspace --no-run
       - name: Run the tests
+        if: ${{ matrix.test_partition != '' }}
         timeout-minutes: 2
-        run: cargo nextest run --workspace --profile ci
-      # Nextest does not run documentation tests, so they keep their own step.
+        env:
+          MACOS_LANE_TEST_PARTITION: ${{ matrix.test_partition }}
+        run: cargo nextest run --workspace --profile ci --partition "$MACOS_LANE_TEST_PARTITION"
+      # Nextest does not run documentation tests, so they keep their own lane.
       - name: Run the documentation tests
+        if: ${{ matrix.runs_documentation_tests }}
         timeout-minutes: 2
         run: cargo test --workspace --doc
       - name: Print compiler cache statistics
         if: ${{ !cancelled() }}
         run: sccache --show-stats
       - name: Save cargo downloads
-        if: ${{ !cancelled() && steps.cargo-downloads-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && matrix.owns_cache_saves && steps.cargo-downloads-cache.outputs.cache-hit != 'true' }}
         uses: ./.github/actions/mlx-bridge-cache
         with:
           operation: save
@@ -329,26 +365,36 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
           key: mlx-bridge-v1-cargo-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+      # The documentation lane's own objects (the library in the dev rather
+      # than the test profile) are not saved, which costs that lane a few
+      # seconds of compiling; it is not the critical path.
       - name: Save sccache
-        if: ${{ !cancelled() && github.ref_name == github.event.repository.default_branch && steps.sccache-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && matrix.owns_cache_saves && github.ref_name == github.event.repository.default_branch && steps.sccache-cache.outputs.cache-hit != 'true' }}
         uses: ./.github/actions/mlx-bridge-cache
         with:
           operation: save
           owner: sccache
           path: ~/.cache/mlx-bridge/sccache
           key: mlx-bridge-v1-sccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
-      # Surplus generations (an old lockfile key, an oversize sccache entry)
-      # push the repository past GitHub's cache budget, and eviction then
-      # discards the precious native-pair cache — forcing later runs into
-      # silent multi-minute native rebuilds. The typed prune keeps each
-      # family at its keep-count. Tolerated failures keep read-only tokens
-      # (fork pull requests) from failing the build.
-      - name: Prune surplus CI caches
-        if: ${{ !cancelled() }}
-        continue-on-error: true
+
+  # Branch protection requires this check by name, so the lanes above report
+  # through it and the protection rule needs no change when lanes are added
+  # or removed. It runs unless the workflow was cancelled: a job skipped
+  # because a lane it needs failed would report "skipped", and GitHub counts
+  # a skipped required check as passing.
+  native-journey:
+    name: Adopt, build, and test — the one macOS journey
+    needs: native
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require every macOS lane to pass
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: cargo xtask prune-caches
+          NATIVE_LANES_RESULT: ${{ needs.native.result }}
+        run: |
+          printf '[native-journey] lanes_result=%s\n' "$NATIVE_LANES_RESULT"
+          test "$NATIVE_LANES_RESULT" = success
 
   linux-native:
     name: Build and test on Linux with MLX's CPU backend
@@ -391,7 +437,9 @@ jobs:
         with:
           operation: restore
           owner: rust-toolchain
-          path: ~/.rustup/toolchains
+          # Only the nightly directory is cached; the lint job's restore step
+          # explains why.
+          path: ~/.rustup/toolchains/nightly-*
           key: mlx-bridge-v1-rust-toolchain-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
       - name: Activate the pinned toolchain
         run: rustup show
@@ -401,7 +449,7 @@ jobs:
         with:
           operation: save
           owner: rust-toolchain
-          path: ~/.rustup/toolchains
+          path: ~/.rustup/toolchains/nightly-*
           key: mlx-bridge-v1-rust-toolchain-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
       - name: Pin the sccache directory
         run: printf 'SCCACHE_DIR=%s\n' "$HOME/.cache/mlx-bridge/sccache" >> "$GITHUB_ENV"
@@ -490,3 +538,56 @@ jobs:
           owner: sccache
           path: ~/.cache/mlx-bridge/sccache
           key: mlx-bridge-v1-sccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+
+  # Surplus generations (an old lockfile key, an oversize sccache entry)
+  # push the repository past GitHub's cache budget, and eviction then
+  # discards the precious native-pair cache — forcing later runs into
+  # silent multi-minute native rebuilds. The typed prune keeps each family
+  # at its keep-count. It is its own job, in parallel with the others, so
+  # it neither lengthens the slowest job nor gives a build job write access
+  # to the caches. The price of running in parallel: generations the other
+  # jobs save in this same run are pruned on the next run, which the cache
+  # budget absorbs.
+  prune-caches:
+    name: Prune surplus CI caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      # Restores the lint job's toolchain, which runs on the same runner
+      # class, rather than storing a third copy of the pinned nightly; this
+      # job never saves it. Only the nightly directory is cached; the lint
+      # job's restore step explains why.
+      - name: Restore the Rust toolchain
+        uses: ./.github/actions/mlx-bridge-cache
+        with:
+          operation: restore
+          owner: rust-toolchain
+          path: ~/.rustup/toolchains/nightly-*
+          key: mlx-bridge-v1-rust-toolchain-check-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}
+      - name: Activate the pinned toolchain
+        run: rustup show
+      - name: Restore cargo downloads
+        uses: ./.github/actions/mlx-bridge-cache
+        with:
+          operation: restore
+          owner: cargo-downloads
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: mlx-bridge-v1-cargo-downloads-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}
+          restore-keys: mlx-bridge-v1-cargo-downloads-${{ runner.os }}-${{ runner.arch }}-
+      # Tolerated failures keep read-only tokens (fork pull requests) from
+      # failing the build.
+      - name: Prune surplus CI caches
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo xtask prune-caches

@@ -81,7 +81,9 @@ request, and numbers that do not exist as issues in this repository.
   pull-request policy contracts.
 - **Adopt, build, and test — the one macOS journey** — the pinned MLX
   and MLX-C pair compiled from scratch and the test suite against it:
-  exactly the journey an adopter's machine performs.
+  exactly the journey an adopter's machine performs. The suite runs as
+  parallel macOS lanes (two test slices and the documentation tests),
+  and this check passes only when every lane passed.
 - **PR issue compliance** — the pull request documents its issue.
 
 Branch protection requires all three, an up-to-date branch, and keeps
