@@ -52,7 +52,7 @@ pull request, linked to its issue (`Fixes #N`), containing:
 
 1. **The standard lanes** — lint/document and native build/test, green
    on the release pull request.
-2. **The cold native journey** — once per release, run the native lane
+2. **The cold native journey** — once per release, run the native lanes
    with the compiled-pair restore skipped, proving the checksummed
    sources download and compile from nothing on a fresh machine: the
    zero-configuration adopter's exact path.
