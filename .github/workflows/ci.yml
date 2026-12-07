@@ -61,7 +61,7 @@ jobs:
       # mirror for thirteen minutes while the rest of this job took one.
       - name: Install libclang and the C headers for bindgen
         timeout-minutes: 3
-        uses: awalsh128/cache-apt-pkgs-action@009d70260b0f2e115cfa77447f8bd04c8e797064 # v2.0.0
+        uses: awalsh128/cache-apt-pkgs-action@54581a8d1a80cd2e5c3a14980b06d1d12531a9a0 # v2.0.1
         with:
           packages: libclang-dev libc6-dev
           version: mlx-bridge-v1
@@ -328,7 +328,7 @@ jobs:
       - name: Provision pinned cargo-nextest
         if: ${{ matrix.test_partition != '' }}
         timeout-minutes: 1
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-nextest@0.9.149
           fallback: none
@@ -501,7 +501,7 @@ jobs:
           path: ~/.cache/mlx-bridge/native
       - name: Provision pinned cargo-nextest
         timeout-minutes: 1
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-nextest@0.9.149
           fallback: none
