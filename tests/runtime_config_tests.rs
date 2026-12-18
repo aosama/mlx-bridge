@@ -7,6 +7,8 @@
 #[path = "support/bridge_fixtures.rs"]
 mod bridge_fixtures;
 
+use std::sync::{Arc, Barrier};
+
 use bridge_fixtures::gpu_context;
 use mlx_bridge::{MlxConfigScope, config_get, config_update};
 
@@ -29,9 +31,9 @@ fn should_return_the_default_for_a_name_nothing_sets() {
 
 #[test]
 fn should_keep_the_first_answer_for_a_name_across_defaults() {
-    // MLX records the first read's answer as the process value, so a second
-    // read with another default returns the first answer. Callers relying
-    // on a default per read would be surprised; this pins the behavior.
+    // MLX caches the first read's environment or default answer on the calling
+    // thread until config_update advances the global generation, so a second
+    // read with another default returns the first answer.
     gpu_context();
 
     let first_answer = config_get("MLX_BRIDGE_TEST_RECORDED_NAME", 5).unwrap();
@@ -117,4 +119,29 @@ fn should_accept_an_empty_scope() {
     let _scope = MlxConfigScope::new(&[]).unwrap();
 
     assert_eq!(config_get("MLX_BRIDGE_TEST_EMPTY_SCOPE", 6).unwrap(), 6);
+}
+
+#[test]
+fn should_propagate_config_update_to_a_thread_that_already_read_the_name() {
+    gpu_context();
+    let after_initial_read = Arc::new(Barrier::new(2));
+    let after_process_update = Arc::new(Barrier::new(2));
+    let worker_read_barrier = Arc::clone(&after_initial_read);
+    let worker_update_barrier = Arc::clone(&after_process_update);
+
+    let worker = std::thread::spawn(move || {
+        let before_update = config_get("MLX_BRIDGE_TEST_CROSS_THREAD_UPDATE", 11).unwrap();
+        worker_read_barrier.wait();
+        worker_update_barrier.wait();
+        let after_update = config_get("MLX_BRIDGE_TEST_CROSS_THREAD_UPDATE", 11).unwrap();
+        (before_update, after_update)
+    });
+
+    after_initial_read.wait();
+    config_update("MLX_BRIDGE_TEST_CROSS_THREAD_UPDATE", 29).unwrap();
+    after_process_update.wait();
+
+    let (before_update, after_update) = worker.join().unwrap();
+    assert_eq!(before_update, 11);
+    assert_eq!(after_update, 29);
 }

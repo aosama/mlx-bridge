@@ -214,8 +214,9 @@ int mlxrs_config_update(const char* name, int value);
 
 /* Reads a configuration value (MLX config::get): this thread's scoped
  * values first, then process values, then the environment variable of the
- * same name, then `default_value`. MLX records an environment or default
- * answer as the process value on the first read of a name. */
+ * same name, then `default_value`. MLX caches an environment or default
+ * answer on the calling thread's first read of a name until `config::update`
+ * advances the global generation across threads. */
 int mlxrs_config_get(int* res, const char* name, int default_value);
 
 /* A thread-scoped set of configuration values (MLX config::ScopedUpdate). */

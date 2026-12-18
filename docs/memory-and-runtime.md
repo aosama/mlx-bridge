@@ -49,7 +49,7 @@ fn main() -> Result<(), MlxCError> {
 
 ## Configuration
 
-MLX reads integer tunables such as `MLX_MAX_OPS_PER_BUFFER` from the environment. `config_update` sets one for the whole process and `config_get` reads one back, falling back to the environment and then to the default you pass. `MlxConfigScope` applies values on the current thread until it drops, ahead of process values. A value takes effect where MLX reads the name after the change, and MLX reads some names only once, for example when it first creates a device or stream, so set those before the first computation. The first read of a name records its answer, so a later read with another default returns the first answer.
+MLX reads integer tunables such as `MLX_MAX_OPS_PER_BUFFER` from the environment. `config_update` sets one for the whole process and `config_get` reads one back, falling back to the environment and then to the default you pass. `MlxConfigScope` applies values on the current thread until it drops, ahead of process values. A value takes effect where MLX reads the name after the change, and MLX reads some names only once, for example when it first creates a device or stream, so set those before the first computation. From MLX `v0.33.0` on, the first read of an environment or default value is cached on the calling thread until `config_update` advances the global generation, so a later read with another default returns the first answer while `config_update` propagates to threads that already read the key.
 
 ```rust
 use mlx_bridge::{MlxCError, MlxConfigScope, config_get, config_update, install_non_terminating_error_handler};

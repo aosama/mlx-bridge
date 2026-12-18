@@ -43,9 +43,32 @@ fn main() -> Result<(), MlxCError> {
 ## Other transforms
 
 - `fft_fft` and `fft_ifft` are the complex forms.
+- `fft_hfft` and `fft_ihfft` are the 1D Hermitian transforms, taking an optional transform length `n: Option<i32>`.
 - `fft_fft2`, `fft_ifft2`, `fft_fftn`, `fft_ifftn`, and the `rfft` counterparts take a list of lengths and axes.
-- `fft_fftfreq(n, d)` and `fft_rfftfreq(n, d)` give bin frequencies for sample spacing `d`.
+- `fft_fftfreq(n, d)` and `fft_rfftfreq(n, d)` give bin frequencies for sample spacing `d`; `fft_fftfreq_with_dtype` and `fft_rfftfreq_with_dtype` select an explicit floating-point `MlxDtype`.
 - `fft_fftshift` and `fft_ifftshift` move the zero-frequency bin to the center and back.
+
+```rust
+use mlx_bridge::{MlxArray, MlxBindingsContext, MlxCError, MlxDtype, install_non_terminating_error_handler, raw};
+
+const BACKWARD: raw::mlx_fft_norm = raw::mlx_fft_norm__MLX_FFT_NORM_BACKWARD;
+
+fn main() -> Result<(), MlxCError> {
+    install_non_terminating_error_handler();
+    let context = MlxBindingsContext::new()?;
+
+    let signal = MlxArray::from_f32(&[1.0, 2.0, 3.0, 4.0], &[4])?;
+    let spectrum = context.fft_ihfft(&signal, None, -1, BACKWARD)?;
+    let restored = context.fft_hfft(&spectrum, Some(4), -1, BACKWARD)?;
+    assert_eq!(restored.shape(), vec![4]);
+
+    let frequencies = context.fft_fftfreq_with_dtype(4, 1.0, MlxDtype::Float16)?;
+    let real_frequencies = context.fft_rfftfreq_with_dtype(4, 1.0, MlxDtype::Float16)?;
+    assert_eq!(frequencies.dtype(), MlxDtype::Float16);
+    assert_eq!(real_frequencies.shape(), vec![3]);
+    Ok(())
+}
+```
 
 ## Short-time transforms
 

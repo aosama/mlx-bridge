@@ -235,6 +235,19 @@ fn should_reject_interior_null_side_in_searchsorted_with_sorter() {
 }
 
 #[test]
+fn should_reject_invalid_side_in_searchsorted_with_sorter() {
+    let context = gpu_context();
+    let values = int_array(&[10, 20], &[2]);
+    let sorter = int_array(&[0, 1], &[2]);
+
+    let failure = context
+        .searchsorted_with_sorter(&values, &values, "middle", &sorter)
+        .expect_err("invalid search side must be rejected");
+
+    assert_translated_failure(&failure, "searchsorted_with_sorter");
+}
+
+#[test]
 fn should_move_multiple_axes_with_moveaxis_sequence() {
     let context = gpu_context();
     let tensor = float_array(&[0.0; 24], &[2, 3, 4]);
@@ -277,6 +290,28 @@ fn should_honor_requested_dtype_in_fftfreq_and_rfftfreq() {
     assert_eq!(freqs.shape(), vec![4]);
     assert_eq!(rfreqs.dtype(), MlxDtype::Float16);
     assert_eq!(rfreqs.shape(), vec![3]);
+}
+
+#[test]
+fn should_reject_invalid_dtype_or_parameters_in_fftfreq_and_rfftfreq() {
+    let context = gpu_context();
+
+    for (window_length, sample_spacing, dtype) in [
+        (4, 1.0, MlxDtype::Int32),
+        (0, 1.0, MlxDtype::Float32),
+        (-2, 1.0, MlxDtype::Float32),
+        (4, 0.0, MlxDtype::Float32),
+    ] {
+        let fftfreq_failure = context
+            .fft_fftfreq_with_dtype(window_length, sample_spacing, dtype)
+            .expect_err("fftfreq_with_dtype must reject invalid arguments");
+        assert_translated_failure(&fftfreq_failure, "fft_fftfreq_with_dtype");
+
+        let rfftfreq_failure = context
+            .fft_rfftfreq_with_dtype(window_length, sample_spacing, dtype)
+            .expect_err("rfftfreq_with_dtype must reject invalid arguments");
+        assert_translated_failure(&rfftfreq_failure, "fft_rfftfreq_with_dtype");
+    }
 }
 
 #[test]

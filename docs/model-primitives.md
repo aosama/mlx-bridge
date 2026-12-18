@@ -126,11 +126,11 @@ fn main() -> Result<(), MlxCError> {
 }
 ```
 
-Related entry points are `quantized_matmul_affine`, `gather_quantized_matmul_affine`, `qqmm`, `gather_qqmm`, and the NVFP4 family: `quantize_nvfp4`, `dequantize_nvfp4`, and `quantized_matmul_nvfp4`.
+Related entry points are `quantized_matmul_affine`, `gather_quantized_matmul_affine`, `qqmm`, `gather_qqmm`, and the NVFP4 family: `quantize_nvfp4`, `dequantize_nvfp4`, `quantized_matmul_nvfp4`, and `quantized_matmul_nvfp4_with_global_scale` (accepting an optional scalar `float32` global scale).
 
 ## Fast primitives
 
-`rms_norm` and `layer_norm` are fused normalizations. `fast_cross_entropy` computes cross entropy from logits and class targets. `gated_delta_update` is the Qwen-style gated-delta recurrence, returning outputs first and final state second.
+`rms_norm` and `layer_norm` are fused normalizations. `fast_cross_entropy` computes cross entropy from logits and class targets. `gated_delta_update` is the Qwen-style gated-delta recurrence, returning outputs first and final state second; `gated_delta_update_with_states` adds `state_at` and `intermediate_states` to capture intermediate recurrent states.
 
 ```rust
 use mlx_bridge::{MlxArray, MlxBindingsContext, MlxCError, MlxDtype, install_non_terminating_error_handler};
@@ -153,6 +153,11 @@ fn main() -> Result<(), MlxCError> {
     let outputs = context.gated_delta_update(&queries, &keys, &values, &gates, &beta, None, None)?;
     assert_eq!(outputs.array_at(0, "read the outputs")?.shape(), vec![1, 3, 2, 5]);
     assert_eq!(outputs.array_at(1, "read the state")?.shape(), vec![1, 2, 5, 4]);
+
+    let captured = context.gated_delta_update_with_states(
+        &queries, &keys, &values, &gates, &beta, None, None, Some(1), false,
+    )?;
+    assert_eq!(captured.array_at(1, "read captured states")?.shape(), vec![2, 1, 2, 5, 4]);
     Ok(())
 }
 ```
