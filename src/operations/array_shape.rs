@@ -190,6 +190,31 @@ impl MlxBindingsContext {
         })
     }
 
+    /// Moves axes in `source` to the corresponding positions in `destination`
+    /// (MLX `moveaxis` sequence overload, via the gap shim
+    /// `mlxrs_moveaxis_sequence`).
+    pub fn moveaxis_sequence(
+        &self,
+        a: &MlxArray,
+        source: &[i32],
+        destination: &[i32],
+    ) -> Result<MlxArray, MlxCError> {
+        self.output_array("apply MLX moveaxis_sequence", |output, stream| {
+            // SAFETY: Inputs and stream are live and output is uniquely writable.
+            unsafe {
+                raw::mlxrs_moveaxis_sequence(
+                    output,
+                    a.raw(),
+                    optional_i32_slice(source),
+                    source.len(),
+                    optional_i32_slice(destination),
+                    destination.len(),
+                    stream,
+                )
+            }
+        })
+    }
+
     /// Applies MLX-C `mlx_repeat` on this context's stream.
     pub fn repeat(&self, arr: &MlxArray, repeats: i32) -> Result<MlxArray, MlxCError> {
         self.output_array("apply MLX repeat", |output, stream| {

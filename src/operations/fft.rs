@@ -5,9 +5,9 @@
 //! coverage contract keeps this family in lockstep with the pinned
 //! upstream headers.
 
-use crate::bindings::support::optional_i32_slice;
+use crate::bindings::support::{optional_i32_slice, raw_optional_int};
 use crate::raw;
-use crate::{MlxArray, MlxBindingsContext, MlxCError};
+use crate::{MlxArray, MlxBindingsContext, MlxCError, MlxDtype};
 impl MlxBindingsContext {
     /// Applies MLX-C `mlx_fft_fft` on this context's stream.
     pub fn fft_fft(
@@ -53,6 +53,52 @@ impl MlxBindingsContext {
         self.output_array("apply MLX fft_fftfreq", |output, stream| {
             // SAFETY: Inputs and stream are live and output is uniquely writable.
             unsafe { raw::mlx_fft_fftfreq(output, n, d, stream) }
+        })
+    }
+
+    /// Computes DFT sample frequencies with an explicit output `dtype` (MLX
+    /// `fft::fftfreq` typed overload, via the gap shim `mlxrs_fft_fftfreq_dtype`).
+    pub fn fft_fftfreq_with_dtype(
+        &self,
+        n: i32,
+        d: f64,
+        dtype: MlxDtype,
+    ) -> Result<MlxArray, MlxCError> {
+        self.output_array("apply MLX fft_fftfreq_with_dtype", |output, stream| {
+            // SAFETY: Stream is live and output is uniquely writable.
+            unsafe { raw::mlxrs_fft_fftfreq_dtype(output, n, d, dtype.to_raw(), stream) }
+        })
+    }
+
+    /// Computes the one-dimensional Hermitian Fourier transform (MLX
+    /// `fft::hfft`, via the gap shim `mlxrs_fft_hfft`).
+    pub fn fft_hfft(
+        &self,
+        a: &MlxArray,
+        n: Option<i32>,
+        axis: i32,
+        norm: raw::mlx_fft_norm,
+    ) -> Result<MlxArray, MlxCError> {
+        self.output_array("apply MLX fft_hfft", |output, stream| {
+            // SAFETY: Inputs and stream are live and output is uniquely writable.
+            unsafe { raw::mlxrs_fft_hfft(output, a.raw(), raw_optional_int(n), axis, norm, stream) }
+        })
+    }
+
+    /// Computes the one-dimensional inverse Hermitian Fourier transform (MLX
+    /// `fft::ihfft`, via the gap shim `mlxrs_fft_ihfft`).
+    pub fn fft_ihfft(
+        &self,
+        a: &MlxArray,
+        n: Option<i32>,
+        axis: i32,
+        norm: raw::mlx_fft_norm,
+    ) -> Result<MlxArray, MlxCError> {
+        self.output_array("apply MLX fft_ihfft", |output, stream| {
+            // SAFETY: Inputs and stream are live and output is uniquely writable.
+            unsafe {
+                raw::mlxrs_fft_ihfft(output, a.raw(), raw_optional_int(n), axis, norm, stream)
+            }
         })
     }
 
@@ -285,6 +331,21 @@ impl MlxBindingsContext {
         self.output_array("apply MLX fft_rfftfreq", |output, stream| {
             // SAFETY: Inputs and stream are live and output is uniquely writable.
             unsafe { raw::mlx_fft_rfftfreq(output, n, d, stream) }
+        })
+    }
+
+    /// Computes real FFT sample frequencies with an explicit output `dtype`
+    /// (MLX `fft::rfftfreq` typed overload, via the gap shim
+    /// `mlxrs_fft_rfftfreq_dtype`).
+    pub fn fft_rfftfreq_with_dtype(
+        &self,
+        n: i32,
+        d: f64,
+        dtype: MlxDtype,
+    ) -> Result<MlxArray, MlxCError> {
+        self.output_array("apply MLX fft_rfftfreq_with_dtype", |output, stream| {
+            // SAFETY: Stream is live and output is uniquely writable.
+            unsafe { raw::mlxrs_fft_rfftfreq_dtype(output, n, d, dtype.to_raw(), stream) }
         })
     }
 

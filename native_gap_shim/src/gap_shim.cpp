@@ -8,6 +8,9 @@
 
 #include "gap_shim_handles.h"
 #include "mlx/c/error.h"
+#include "mlx/fast.h"
+#include "mlx/fft.h"
+#include "mlx/linalg.h"
 #include "mlx/ops.h"
 
 using namespace mlxrs_shim;
@@ -339,6 +342,229 @@ extern "C" int mlxrs_issubdtype(
   try {
     *res = mlx::core::issubdtype(
         shim_dtype_from_c(dtype), shim_dtype_category_from_c(category));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_signbit(mlx_array* res, const mlx_array a, const mlx_stream s) {
+  try {
+    shim_array_set(*res, mlx::core::signbit(shim_array_get(a), shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_linalg_vector_norm(
+    mlx_array* res,
+    const mlx_array a,
+    double ord,
+    const int* axes,
+    size_t axes_num,
+    bool keepdims,
+    const mlx_stream s) {
+  try {
+    std::optional<std::vector<int>> axis_list = axes_num == 0
+        ? std::nullopt
+        : std::make_optional(std::vector<int>(axes, axes + axes_num));
+    shim_array_set(
+        *res,
+        mlx::core::linalg::vector_norm(
+            shim_array_get(a), ord, axis_list, keepdims, shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_fast_gated_delta_update_with_states(
+    mlx_vector_array* res,
+    const mlx_array queries,
+    const mlx_array keys,
+    const mlx_array values,
+    const mlx_array gates,
+    const mlx_array beta_,
+    const mlx_array initial_state,
+    const mlx_array mask,
+    mlx_optional_int state_at,
+    bool intermediate_states,
+    const mlx_stream s) {
+  try {
+    shim_vector_array_set(
+        *res,
+        mlx::core::fast::gated_delta_update(
+            shim_array_get(queries),
+            shim_array_get(keys),
+            shim_array_get(values),
+            shim_array_get(gates),
+            shim_array_get(beta_),
+            shim_optional_array(initial_state),
+            shim_optional_array(mask),
+            shim_optional_int(state_at),
+            intermediate_states,
+            shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_quantized_matmul_scaled(
+    mlx_array* res,
+    const mlx_array x,
+    const mlx_array w,
+    const mlx_array scales,
+    const mlx_array biases,
+    bool transpose,
+    mlx_optional_int group_size,
+    mlx_optional_int bits,
+    const char* mode,
+    const mlx_array global_scale,
+    const mlx_stream s) {
+  try {
+    const char* mode_text = shim_required_c_string(mode, "expected a quantization mode");
+    shim_array_set(
+        *res,
+        mlx::core::quantized_matmul(
+            shim_array_get(x),
+            shim_array_get(w),
+            shim_array_get(scales),
+            shim_optional_array(biases),
+            transpose,
+            shim_optional_int(group_size),
+            shim_optional_int(bits),
+            std::string(mode_text),
+            shim_optional_array(global_scale),
+            shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_searchsorted_with_sorter(
+    mlx_array* res,
+    const mlx_array sorted_sequence,
+    const mlx_array values,
+    const char* side,
+    const mlx_array sorter,
+    const mlx_stream s) {
+  try {
+    const char* side_text = shim_required_c_string(side, "expected a search side");
+    shim_array_set(
+        *res,
+        mlx::core::searchsorted(
+            shim_array_get(sorted_sequence),
+            shim_array_get(values),
+            std::string(side_text),
+            shim_array_get(sorter),
+            shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_moveaxis_sequence(
+    mlx_array* res,
+    const mlx_array a,
+    const int* source,
+    size_t source_num,
+    const int* destination,
+    size_t destination_num,
+    const mlx_stream s) {
+  try {
+    shim_array_set(
+        *res,
+        mlx::core::moveaxis(
+            shim_array_get(a),
+            std::vector<int>(source, source + source_num),
+            std::vector<int>(destination, destination + destination_num),
+            shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_fft_fftfreq_dtype(
+    mlx_array* res,
+    int n,
+    double d,
+    mlx_dtype dtype,
+    const mlx_stream s) {
+  try {
+    shim_array_set(
+        *res,
+        mlx::core::fft::fftfreq(n, d, shim_dtype_from_c(dtype), shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_fft_rfftfreq_dtype(
+    mlx_array* res,
+    int n,
+    double d,
+    mlx_dtype dtype,
+    const mlx_stream s) {
+  try {
+    shim_array_set(
+        *res,
+        mlx::core::fft::rfftfreq(n, d, shim_dtype_from_c(dtype), shim_stream_get(s)));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_fft_hfft(
+    mlx_array* res,
+    const mlx_array a,
+    mlx_optional_int n,
+    int axis,
+    mlx_fft_norm norm,
+    const mlx_stream s) {
+  try {
+    mlx::core::array output = n.has_value
+        ? mlx::core::fft::hfft(
+              shim_array_get(a), n.value, axis, shim_fft_norm(norm), shim_stream_get(s))
+        : mlx::core::fft::hfft(
+              shim_array_get(a), axis, shim_fft_norm(norm), shim_stream_get(s));
+    shim_array_set(*res, std::move(output));
+  } catch (std::exception& error) {
+    mlx_error("%s", error.what());
+    return 1;
+  }
+  return 0;
+}
+
+extern "C" int mlxrs_fft_ihfft(
+    mlx_array* res,
+    const mlx_array a,
+    mlx_optional_int n,
+    int axis,
+    mlx_fft_norm norm,
+    const mlx_stream s) {
+  try {
+    mlx::core::array output = n.has_value
+        ? mlx::core::fft::ihfft(
+              shim_array_get(a), n.value, axis, shim_fft_norm(norm), shim_stream_get(s))
+        : mlx::core::fft::ihfft(
+              shim_array_get(a), axis, shim_fft_norm(norm), shim_stream_get(s));
+    shim_array_set(*res, std::move(output));
   } catch (std::exception& error) {
     mlx_error("%s", error.what());
     return 1;

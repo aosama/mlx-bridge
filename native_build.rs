@@ -27,55 +27,27 @@ use sha2::{Digest, Sha256};
 /// carrier for the C bridge, not the pace-setter: when no MLX-C release
 /// pairs with the pinned MLX yet, the forward edit set below adapts the
 /// pinned MLX-C sources to it until upstream catches up.
-pub const PINNED_MLX_TAG: &str = "v0.32.5";
+pub const PINNED_MLX_TAG: &str = "v0.33.0";
 pub const PINNED_MLX_C_TAG: &str = "v0.8.0";
 pub const PINNED_MLX_TARBALL_SHA256: &str =
-    "b318f8763a31c9eb66b38e378ae2655e6c9874a51d1ef03aa7c4de4ab977c5af";
+    "b554c53c568487047f1bb69b00b06921d11678aec0a8b8069981293760ad9498";
 pub const PINNED_MLX_C_TARBALL_SHA256: &str =
     "ea6251d37968ec3a7975982d2eb38b008ee2a6bfa75bee1132cae178a39765e2";
 const PINNED_TARBALL_BASE_URL: &str = "https://github.com";
 
 /// Version of the build recipe itself, folded into the prefix identity.
-/// Recipe 12 widens the gap shim to the rest of what MLX v0.32.5 makes
-/// reachable: sliding window attention, the config module, the memory limit
-/// check, and the element type queries, split across two shim sources.
-/// Recipe 11 moves to MLX v0.32.5 ahead of any MLX-C release pairing with
-/// it. The forward edit set gains two edits MLX-C v0.8.0 needs to compile
-/// against it: the attention window_size argument MLX inserted
-/// mid-signature, and the <format> include MLX-C's private I/O header relied
-/// on MLX to provide. The gap shim gains the neural accelerator availability
-/// query that MLX release introduces.
-/// Recipe 10 stops compiling MLX's own tests and examples.
-/// Recipe 9 widens the gap shim to the MLX functions MLX-C leaves unwrapped.
-/// Recipe 8 moves to MLX-C v0.8.0, the release pairing with MLX v0.32.4:
-/// the gather_qmm forward edit drops and two gap-shim entries retire.
-/// Recipe 7 installs MLX's GGUF archive into the prefix: MLX builds
-/// libgguflib.a but its install rule omits it, because a shared libmlx
-/// absorbs it, so since recipe 4 every static consumer referencing GGUF
-/// failed to link with undefined gguf_* symbols.
-/// Recipe 6 adds the gap shim as the third compiled component: the
-/// repository's own mlxrs_* C ABI over the pinned MLX C++ surface for the
-/// functions the vendored MLX-C pin has not wrapped, so an MLX capability
-/// is reachable from Rust the day the pin moves instead of the day MLX-C
-/// catches up. The shim's sources live in the repository
-/// (native_gap_shim/); a shim source change rides a recipe bump, exactly
-/// as a forward-edit change does. Recipe 5 bakes the Metal kernel
-/// library's path INTO the prefix
-/// (-DMLX_METAL_PATH=<prefix>/lib): recipe 4's static build left MLX's
-/// default — the build-tree kernels directory — baked instead, so consumer
-/// machines had to keep the entire build tree alive or every binary died
-/// at startup while builds stayed green. Recipe 4 built the pair
-/// statically for the automatic path (binaries embed the pair instead of
-/// loading `@rpath` dylibs they cannot resolve). Recipe 3 carried the
-/// forward edit set and compiled MLX-C against this engine's pinned MLX
-/// through MLX_C_USE_SYSTEM_MLX; recipe 2 added system-MLX linkage;
-/// recipe 1 left the option unset, so MLX-C's CMake took its FetchContent
-/// fallback — cloning an older MLX and compiling it a second time inside
-/// the MLX-C build tree, doubling every cold journey and version-skewing
-/// the pair. Bump this when the recipe's build semantics change, so
-/// machines holding a prefix built the old way orphan it exactly like a
-/// pin bump would.
-const PINNED_PAIR_BUILD_RECIPE: &str = "recipe-12-mlx-0-32-5-shim";
+/// Recipe 13 moves to MLX v0.33.0 on MLX-C v0.8.0: two new forward edits
+/// cover the mid-signature parameters MLX added to gated_delta_update and
+/// quantized_matmul, the gap shim adapts to ConfigDict's vector<pair> shape,
+/// and the shim gains the new v0.33.0 Metal/CPU operations and overloads.
+/// Recipes 11–12 moved to MLX v0.32.5 (window_size and <format> edits;
+/// split shim with nax, attention window, config, memory limit, dtype info).
+/// Recipe 10 stopped compiling MLX tests/examples; 8–9 moved to MLX-C v0.8.0
+/// and widened the gap shim; 7 installed libgguflib.a; 6 added the gap shim;
+/// 5 baked -DMLX_METAL_PATH=<prefix>/lib; 4 switched to static builds;
+/// 2–3 added system-MLX linkage and forward edits. Bump whenever build
+/// semantics, forward edits, or shim sources change so old prefixes orphan.
+const PINNED_PAIR_BUILD_RECIPE: &str = "recipe-13-mlx-0-33-0-shim";
 
 /// The forward edit set this engine applies to the extracted MLX-C tree
 /// between extraction and configure. It lives in its own self-contained,

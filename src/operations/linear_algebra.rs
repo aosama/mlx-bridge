@@ -145,6 +145,32 @@ impl MlxBindingsContext {
         })
     }
 
+    /// Computes the vector norm of `a` (MLX `linalg::vector_norm`, via the gap
+    /// shim `mlxrs_linalg_vector_norm`). An empty `axis` slice reduces over all
+    /// axes.
+    pub fn linalg_vector_norm(
+        &self,
+        a: &MlxArray,
+        ord: f64,
+        axis: &[i32],
+        keepdims: bool,
+    ) -> Result<MlxArray, MlxCError> {
+        self.output_array("apply MLX linalg_vector_norm", |output, stream| {
+            // SAFETY: Inputs and stream are live and output is uniquely writable.
+            unsafe {
+                raw::mlxrs_linalg_vector_norm(
+                    output,
+                    a.raw(),
+                    ord,
+                    optional_i32_slice(axis),
+                    axis.len(),
+                    keepdims,
+                    stream,
+                )
+            }
+        })
+    }
+
     /// Applies MLX-C `mlx_linalg_norm_l2` on this context's stream.
     pub fn linalg_norm_l2(
         &self,

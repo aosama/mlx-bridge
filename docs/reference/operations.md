@@ -372,6 +372,14 @@ pub fn moveaxis(&self, a: &MlxArray, source: i32, destination: i32) -> Result<Ml
 
 Applies MLX-C `mlx_moveaxis` on this context's stream.
 
+### `MlxBindingsContext::moveaxis_sequence`
+
+```rust
+pub fn moveaxis_sequence(&self, a: &MlxArray, source: &[i32], destination: &[i32]) -> Result<MlxArray, MlxCError>
+```
+
+Moves axes in `source` to the corresponding positions in `destination` (MLX `moveaxis` sequence overload, via the gap shim `mlxrs_moveaxis_sequence`).
+
 ### `MlxBindingsContext::repeat`
 
 ```rust
@@ -832,6 +840,18 @@ Applies MLX-C `mlx_fast_gated_delta_update`, returning the outputs first and the
 
 **Errors:** Returns the captured MLX-C description when the graph cannot be built.
 
+### `MlxBindingsContext::gated_delta_update_with_states`
+
+```rust
+pub fn gated_delta_update_with_states(&self, queries: &MlxArray, keys: &MlxArray, values: &MlxArray, gates: &MlxArray, beta: &MlxArray, initial_state: Option<&MlxArray>, mask: Option<&MlxArray>, state_at: Option<i32>, intermediate_states: bool) -> Result<MlxArrayVector, MlxCError>
+```
+
+Applies MLX `fast::gated_delta_update` with optional state capture (`state_at` or `intermediate_states`), via the gap shim `mlxrs_fast_gated_delta_update_with_states`.
+
+With `state_at = Some(c)` (`0 < c < steps`), the second returned array has shape `(2, batch, value_heads, value_dims, key_dims)` holding the states after step `c` and after the final step. With `intermediate_states = true`, it has shape `(steps, batch, value_heads, value_dims, key_dims)`.
+
+**Errors:** Returns the captured MLX-C description when the graph cannot be built.
+
 ### `MlxBindingsContext::fast_cross_entropy`
 
 ```rust
@@ -871,6 +891,30 @@ pub fn fft_fftfreq(&self, n: i32, d: f64) -> Result<MlxArray, MlxCError>
 ```
 
 Applies MLX-C `mlx_fft_fftfreq` on this context's stream.
+
+### `MlxBindingsContext::fft_fftfreq_with_dtype`
+
+```rust
+pub fn fft_fftfreq_with_dtype(&self, n: i32, d: f64, dtype: MlxDtype) -> Result<MlxArray, MlxCError>
+```
+
+Computes DFT sample frequencies with an explicit output `dtype` (MLX `fft::fftfreq` typed overload, via the gap shim `mlxrs_fft_fftfreq_dtype`).
+
+### `MlxBindingsContext::fft_hfft`
+
+```rust
+pub fn fft_hfft(&self, a: &MlxArray, n: Option<i32>, axis: i32, norm: raw::mlx_fft_norm) -> Result<MlxArray, MlxCError>
+```
+
+Computes the one-dimensional Hermitian Fourier transform (MLX `fft::hfft`, via the gap shim `mlxrs_fft_hfft`).
+
+### `MlxBindingsContext::fft_ihfft`
+
+```rust
+pub fn fft_ihfft(&self, a: &MlxArray, n: Option<i32>, axis: i32, norm: raw::mlx_fft_norm) -> Result<MlxArray, MlxCError>
+```
+
+Computes the one-dimensional inverse Hermitian Fourier transform (MLX `fft::ihfft`, via the gap shim `mlxrs_fft_ihfft`).
 
 ### `MlxBindingsContext::fft_fftn`
 
@@ -967,6 +1011,14 @@ pub fn fft_rfftfreq(&self, n: i32, d: f64) -> Result<MlxArray, MlxCError>
 ```
 
 Applies MLX-C `mlx_fft_rfftfreq` on this context's stream.
+
+### `MlxBindingsContext::fft_rfftfreq_with_dtype`
+
+```rust
+pub fn fft_rfftfreq_with_dtype(&self, n: i32, d: f64, dtype: MlxDtype) -> Result<MlxArray, MlxCError>
+```
+
+Computes real FFT sample frequencies with an explicit output `dtype` (MLX `fft::rfftfreq` typed overload, via the gap shim `mlxrs_fft_rfftfreq_dtype`).
 
 ### `MlxBindingsContext::fft_rfftn`
 
@@ -1392,6 +1444,14 @@ pub fn searchsorted(&self, sorted_sequence: &MlxArray, values: &MlxArray, side: 
 
 Applies MLX-C `mlx_searchsorted` on this context's stream.
 
+### `MlxBindingsContext::searchsorted_with_sorter`
+
+```rust
+pub fn searchsorted_with_sorter(&self, sorted_sequence: &MlxArray, values: &MlxArray, side: &str, sorter: &MlxArray) -> Result<MlxArray, MlxCError>
+```
+
+Finds insertion indices for `values` in `sorted_sequence` ordered by the index array `sorter` (MLX `searchsorted` sorter overload, via the gap shim `mlxrs_searchsorted_with_sorter`).
+
 ### `MlxBindingsContext::slice_dynamic`
 
 ```rust
@@ -1573,6 +1633,14 @@ pub fn linalg_norm(&self, a: &MlxArray, ord: f64, axis: &[i32], keepdims: bool) 
 ```
 
 Applies MLX-C `mlx_linalg_norm` on this context's stream.
+
+### `MlxBindingsContext::linalg_vector_norm`
+
+```rust
+pub fn linalg_vector_norm(&self, a: &MlxArray, ord: f64, axis: &[i32], keepdims: bool) -> Result<MlxArray, MlxCError>
+```
+
+Computes the vector norm of `a` (MLX `linalg::vector_norm`, via the gap shim `mlxrs_linalg_vector_norm`). An empty `axis` slice reduces over all axes.
 
 ### `MlxBindingsContext::linalg_norm_l2`
 
@@ -2186,6 +2254,14 @@ pub fn sign(&self, a: &MlxArray) -> Result<MlxArray, MlxCError>
 
 Applies MLX-C `mlx_sign` on this context's stream.
 
+### `MlxBindingsContext::signbit`
+
+```rust
+pub fn signbit(&self, a: &MlxArray) -> Result<MlxArray, MlxCError>
+```
+
+Tests whether the sign bit is set for each element of a non-complex array (MLX `signbit`, via the gap shim `mlxrs_signbit`).
+
 ### `MlxBindingsContext::sinh`
 
 ```rust
@@ -2305,6 +2381,14 @@ pub fn quantized_matmul_nvfp4(&self, activations: &MlxArray, quantized_weights: 
 ```
 
 Builds an NVFP4 matrix multiplication using MLX's native packed representation.
+
+### `MlxBindingsContext::quantized_matmul_nvfp4_with_global_scale`
+
+```rust
+pub fn quantized_matmul_nvfp4_with_global_scale(&self, activations: &MlxArray, quantized_weights: &MlxArray, scales: &MlxArray, transpose_weights: bool, global_scale: Option<&MlxArray>) -> Result<MlxArray, MlxCError>
+```
+
+Builds an NVFP4 matrix multiplication with an optional scalar `float32` `global_scale` (via the gap shim `mlxrs_quantized_matmul_scaled`).
 
 ## `src/operations/padding.rs`
 

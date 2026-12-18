@@ -334,6 +334,33 @@ impl MlxBindingsContext {
         })
     }
 
+    /// Finds insertion indices for `values` in `sorted_sequence` ordered by the
+    /// index array `sorter` (MLX `searchsorted` sorter overload, via the gap
+    /// shim `mlxrs_searchsorted_with_sorter`).
+    pub fn searchsorted_with_sorter(
+        &self,
+        sorted_sequence: &MlxArray,
+        values: &MlxArray,
+        side: &str,
+        sorter: &MlxArray,
+    ) -> Result<MlxArray, MlxCError> {
+        let side_argument = c_string_argument(side, "searchsorted_with_sorter")?;
+        self.output_array("apply MLX searchsorted_with_sorter", |output, stream| {
+            // SAFETY: Inputs and stream are live, side outlives the call, and
+            // output is uniquely writable.
+            unsafe {
+                raw::mlxrs_searchsorted_with_sorter(
+                    output,
+                    sorted_sequence.raw(),
+                    values.raw(),
+                    side_argument.as_ptr(),
+                    sorter.raw(),
+                    stream,
+                )
+            }
+        })
+    }
+
     /// Applies MLX-C `mlx_slice_dynamic` on this context's stream.
     pub fn slice_dynamic(
         &self,

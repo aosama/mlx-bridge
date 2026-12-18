@@ -47,7 +47,7 @@ use crate::surface_parsing::{
 /// MLX public functions that MLX-C verifiably does not wrap, kept reviewed
 /// so the audit fails only on NEW gaps. Every entry pairs the C++ function
 /// name with the reason the gap is accepted. Verified against the pinned
-/// pair MLX v0.32.5 + MLX-C v0.8.0 (the vendored header tree).
+/// pair MLX v0.33.0 + MLX-C v0.8.0 (the vendored header tree).
 const REVIEWED_UNWRAPPED_MLX_FUNCTIONS: &[(&str, &str)] = &[
     (
         "allocator",
@@ -61,6 +61,12 @@ const REVIEWED_UNWRAPPED_MLX_FUNCTIONS: &[(&str, &str)] = &[
          a host pointer passed here would be read as a Metal object",
     ),
     (
+        "clear_cached_configs",
+        "internal thread-local cache invalidation helper for config::get_cached; \
+         MLX invokes it automatically on get, ScopedUpdate, and cross-thread \
+         update generation refreshes",
+    ),
+    (
         "exporter",
         "served by the mlx_function_exporter_* family under the exporter-suffix naming",
     ),
@@ -70,8 +76,23 @@ const REVIEWED_UNWRAPPED_MLX_FUNCTIONS: &[(&str, &str)] = &[
          without the CUDA backend on every host it supports",
     ),
     (
+        "get_cached",
+        "internal hot-path lookup keyed on a closed three-entry CachedConfig enum; \
+         config_get already reads those configuration keys",
+    ),
+    (
+        "grouped_mm",
+        "implemented only on CUDA in MLX v0.33.0 (both Metal and CPU throw NYI); \
+         this crate builds MLX without the CUDA backend on every host it supports",
+    ),
+    (
         "import_function",
         "served by the mlx_imported_function_* family under the imported naming",
+    ),
+    (
+        "move_to_device_memory",
+        "takes MLX's internal allocator::Buffer object, which C cannot hold, and \
+         is a no-op on both Metal and CPU (CUDA-only host-to-device migration)",
     ),
     (
         "precompiled_cuda_kernel",

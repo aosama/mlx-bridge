@@ -35,7 +35,7 @@ fn should_keep_pinned_pair_identity_stable() {
     // updating it must therefore always be a conscious act that rides a
     // deliberate pin or recipe bump, never an accident of refactoring or a
     // dependency upgrade changing how digests render. The current golden
-    // value is recipe-12-mlx-0-32-5-shim: MLX v0.32.5 with MLX-C v0.8.0,
+    // value is recipe-13-mlx-0-33-0-shim: MLX v0.33.0 with MLX-C v0.8.0,
     // its forward edits, and the gap shim widened to what that MLX adds.
-    assert_eq!(pinned_pair_identity(), "2cbb4bf3beb7a3ba");
+    assert_eq!(pinned_pair_identity(), "6ed62f69e9bf66c0");
 }
