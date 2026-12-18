@@ -23,7 +23,7 @@ fn main() -> Result<(), MlxCError> {
 }
 ```
 
-Norms are the exception: `linalg_norm`, `linalg_norm_l2`, and `linalg_norm_matrix` run on the GPU too.
+Norms are the exception: `linalg_norm`, `linalg_norm_l2`, `linalg_norm_matrix`, and `linalg_vector_norm` run on the GPU too.
 
 ## Solving and factorizing
 
@@ -94,7 +94,7 @@ fn main() -> Result<(), MlxCError> {
 
 ## Norms
 
-An empty axis list means the whole array. `linalg_norm` takes a numeric order, and `linalg_norm_matrix` takes a named one such as `"fro"`.
+An empty axis list means the whole array. `linalg_norm` and `linalg_vector_norm` (the Array API vector norm) take a numeric order, and `linalg_norm_matrix` takes a named one such as `"fro"`.
 
 ```rust
 use mlx_bridge::{MlxArray, MlxBindingsContext, MlxCError, install_non_terminating_error_handler};
@@ -108,6 +108,7 @@ fn main() -> Result<(), MlxCError> {
     assert_eq!(context.linalg_norm_l2(&vector, &[], false)?.item_f32()?, 5.0);
     assert_eq!(context.linalg_norm(&vector, 1.0, &[], false)?.item_f32()?, 7.0);
     assert_eq!(context.linalg_norm_matrix(&matrix, "fro", &[], false)?.item_f32()?, 5.0);
+    assert_eq!(context.linalg_vector_norm(&vector, 2.0, &[], false)?.item_f32()?, 5.0);
     Ok(())
 }
 ```

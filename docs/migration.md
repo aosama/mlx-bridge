@@ -1,6 +1,10 @@
-# Migrating to 0.33.0-alpha.1
+# Migrating to 0.33.0-alpha.2
 
-This release changes no existing Rust API. Cargo does not move a pre-release requirement on its own, so change the requirement in `Cargo.toml` to `0.33.0-alpha.1`. Coming from an earlier release, the sections below apply as well.
+This release changes no existing Rust API and no native build recipe. Cargo does not move a pre-release requirement on its own, so change the requirement in `Cargo.toml` to `0.33.0-alpha.2`. Coming from an earlier release, the sections below apply as well.
+
+## Moving to 0.33.0-alpha.2
+
+**Documentation, comment, and test polish.** The native pair is unchanged (`v0.33.0` + `v0.8.0`, recipe 13, prefix identity `6ed62f69e9bf66c0`), so nothing recompiles on machines that already built `0.33.0-alpha.1`. This release updates the remaining `config_get` comments and guides for MLX `v0.33.0`'s per-thread caching and cross-thread `config_update` propagation, documents the ten `v0.33.0` wrappers across the task guides with runnable examples, and adds negative and cross-thread contract tests.
 
 ## Moving to 0.33.0-alpha.1
 
