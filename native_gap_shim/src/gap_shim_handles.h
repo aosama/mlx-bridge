@@ -58,6 +58,23 @@ inline std::vector<mlx::core::array>& shim_vector_array_get(
   return *static_cast<std::vector<mlx::core::array>*>(handle.ctx);
 }
 
+inline void shim_vector_array_set(
+    mlx_vector_array& destination,
+    std::vector<mlx::core::array>&& value) {
+  if (destination.ctx) {
+    *static_cast<std::vector<mlx::core::array>*>(destination.ctx) = std::move(value);
+  } else {
+    destination.ctx = new std::vector<mlx::core::array>(std::move(value));
+  }
+}
+
+inline const char* shim_required_c_string(const char* value, const char* description) {
+  if (value == nullptr) {
+    throw std::invalid_argument(description);
+  }
+  return value;
+}
+
 inline std::optional<int> shim_optional_int(const mlx_optional_int value) {
   return value.has_value ? std::make_optional(value.value) : std::nullopt;
 }

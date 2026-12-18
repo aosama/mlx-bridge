@@ -1,6 +1,27 @@
-# Migrating to 0.32.5-alpha.2
+# Migrating to 0.33.0-alpha.1
 
-This release changes no existing Rust API. Cargo does not move a pre-release requirement on its own, so change the requirement in `Cargo.toml` to `0.32.5-alpha.2`. Coming from a `0.32.4` release, the sections below this one apply as well.
+This release changes no existing Rust API. Cargo does not move a pre-release requirement on its own, so change the requirement in `Cargo.toml` to `0.33.0-alpha.1`. Coming from an earlier release, the sections below apply as well.
+
+## Moving to 0.33.0-alpha.1
+
+**The native pair compiles once more.** The pinned MLX moved to `v0.33.0` (carried on MLX-C `v0.8.0` by five reviewed forward edits and recipe 13), so the automatic build has a new identity and compiles once on each machine. No new system libraries or macOS frameworks are required.
+
+**MLX itself changed some behaviors.** These come from MLX `v0.33.0`, not from this crate:
+- `config_update` propagates to threads that already read a key, and first reads from the environment or a default are cached per thread until an update refreshes the generation.
+- `import_function` uses the current thread's stream instead of a cached default stream.
+- `save_safetensors` aligns arrays like the reference writer.
+- Improved JIT op fusion for training, opt-in automatic JIT checkpointing (`MLX_COMPILE_RECOMPUTE=1`), and an opt-in int8 NAX path for affine quantized matmul (`MLX_ENABLE_INT8_QMM=1`, disabled by default).
+- Upstream dropped prebuilt binaries for Ubuntu 22.04 and macOS 14; source builds remain supported.
+
+**New capabilities worth adopting:**
+- `signbit` tests the sign bit of non-complex arrays (including `-0.0`).
+- `linalg_vector_norm` computes the Array API vector norm over all axes or a chosen axis slice.
+- `gated_delta_update_with_states` forwards MLX's `state_at` and `intermediate_states` outputs.
+- `quantized_matmul_nvfp4_with_global_scale` forwards an optional scalar `float32` `global_scale` for NVFP4 matmul.
+- `searchsorted_with_sorter` accepts an explicit `sorter` index array.
+- `moveaxis_sequence` moves multiple axes in one call.
+- `fft_fftfreq_with_dtype` and `fft_rfftfreq_with_dtype` accept an explicit output `MlxDtype`.
+- `fft_hfft` and `fft_ihfft` expose MLX's 1D Hermitian FFT and inverse Hermitian FFT.
 
 ## Moving to 0.32.5-alpha.2
 

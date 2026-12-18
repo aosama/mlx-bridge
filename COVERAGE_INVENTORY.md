@@ -4,22 +4,24 @@ Recorded for the vendored MLX-C v0.8.0 headers. The build script emits the
 bridged-symbol inventory on every compile; refresh this record after a
 deliberate surface or pin change.
 
-Pairing note: the native pair this crate verifies against is MLX v0.32.5 +
+Pairing note: the native pair this crate verifies against is MLX v0.33.0 +
 MLX-C v0.8.0. MLX-C v0.8.0 pairs with MLX v0.32.4 and no MLX-C release
-pairs with v0.32.5 yet, so three reviewed forward edits
+pairs with v0.33.0 yet, so five reviewed forward edits
 (`MLX_C_FORWARD_SOURCE_EDITS` in `native_forward_edits.rs`) carry the
 difference. One concerns CMake packaging. One passes MLX's default
-`window_size` inside the body of `mlx_fast_scaled_dot_product_attention`,
-where MLX v0.32.5 inserted that parameter. One adds the `<format>` include
-MLX-C's private I/O header used to receive through MLX's own headers. None
-changes a declaration, so the C surface recorded below is exactly the
-vendored MLX-C v0.8.0 surface.
+`window_size` inside `mlx_fast_scaled_dot_product_attention`. One adds the
+`<format>` include MLX-C's private I/O header used to receive through MLX's
+headers. Two pass MLX's defaults for `state_at`/`intermediate_states` in
+`mlx_fast_gated_delta_update` and `global_scale` in `mlx_quantized_matmul`,
+which MLX v0.33.0 inserted before the stream parameter. None changes a
+declaration, so the C surface recorded below is exactly the vendored MLX-C
+v0.8.0 surface.
 
 - Public upstream functions: 674
 - Public upstream types: 85
 - Bridged functions: 675
 - Bridged types: 85
-- Gap shim functions: 23
+- Gap shim functions: 33
 - Exclusions: 1
 
 ## Functions
@@ -808,21 +810,31 @@ MLX-C equivalent has arrived.
 | `mlxrs_config_scope_new` | MLX `config::ScopedUpdate` |
 | `mlxrs_config_update` | MLX `config::update` |
 | `mlxrs_einsum_path` | MLX core `einsum_path` |
+| `mlxrs_fast_gated_delta_update_with_states` | MLX `fast::gated_delta_update`, its `state_at` and `intermediate_states` parameters |
 | `mlxrs_fast_scaled_dot_product_attention_windowed` | MLX `fast::scaled_dot_product_attention`, its `window_size` parameter |
+| `mlxrs_fft_fftfreq_dtype` | MLX `fft::fftfreq`, the explicit `dtype` overload |
+| `mlxrs_fft_hfft` | MLX `fft::hfft` |
+| `mlxrs_fft_ihfft` | MLX `fft::ihfft` |
+| `mlxrs_fft_rfftfreq_dtype` | MLX `fft::rfftfreq`, the explicit `dtype` overload |
 | `mlxrs_finfo` | MLX core `finfo` |
 | `mlxrs_get_global_formatter` | MLX core `get_global_formatter` |
 | `mlxrs_is_nax_available` | MLX `metal::is_nax_available` |
 | `mlxrs_issubdtype` | MLX core `issubdtype`, the type-against-category overload |
 | `mlxrs_istft` | MLX `fft::istft` |
 | `mlxrs_kindof` | MLX core `kindof` |
+| `mlxrs_linalg_vector_norm` | MLX `linalg::vector_norm` |
 | `mlxrs_minmax_axes` | MLX core `minmax`, the axes overload |
 | `mlxrs_minmax_axis` | MLX core `minmax`, the axis overload |
+| `mlxrs_moveaxis_sequence` | MLX core `moveaxis`, the sequence-of-axes overload |
 | `mlxrs_normalize_axis_index` | MLX core `normalize_axis_index` |
 | `mlxrs_over_memory_limit` | MLX `allocator::over_memory_limit` |
 | `mlxrs_peek_default_stream` | MLX core `peek_default_stream` |
 | `mlxrs_promote_types` | MLX core `promote_types` |
+| `mlxrs_quantized_matmul_scaled` | MLX core `quantized_matmul`, its `global_scale` parameter |
 | `mlxrs_result_type` | MLX core `result_type` |
+| `mlxrs_searchsorted_with_sorter` | MLX core `searchsorted`, the `sorter` overload |
 | `mlxrs_set_printoptions` | MLX core `set_printoptions` |
+| `mlxrs_signbit` | MLX core `signbit` |
 | `mlxrs_stft` | MLX `fft::stft` |
 | `mlxrs_vmap` | MLX core `vmap` |
 

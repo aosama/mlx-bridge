@@ -15,8 +15,11 @@ mod native_forward_edits;
 use native_forward_edits::{
     ForwardSourceEdit, MLX_C_FORWARD_SOURCE_EDITS, apply_edit_set, apply_forward_source_edits,
 };
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+const SIBLING_EDIT_SEPARATOR: &str = "\n// --- sibling forward edit ---\n";
 
 /// A fresh temporary tree shaped like the extracted MLX-C sources. Every
 /// edit in the set gets its file seeded with fresh find text (so a whole-
@@ -38,18 +41,34 @@ fn extracted_tree_with_edit_body(exercised_edit: &ForwardSourceEdit, edit_body: 
             .expect("the system clock should be past the Unix epoch")
             .as_nanos()
     ));
+    let mut file_sections: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for forward_edit in MLX_C_FORWARD_SOURCE_EDITS {
-        let seeded_file = mlx_c_directory.join(forward_edit.path);
+        let is_exercised = std::ptr::eq(forward_edit, exercised_edit);
+        let section = if is_exercised {
+            edit_body
+        } else {
+            forward_edit.find
+        };
+        let entry = file_sections.entry(forward_edit.path).or_default();
+        // Place the exercised body first so callers slicing line indexes see
+        // it before any sibling edit targeting the same upstream file.
+        if is_exercised {
+            entry.insert(0, section);
+        } else {
+            entry.push(section);
+        }
+    }
+    for (relative_path, sections) in file_sections {
+        let seeded_file = mlx_c_directory.join(relative_path);
         fs::create_dir_all(
             seeded_file
                 .parent()
                 .expect("the edit path names a file in directories"),
         )
         .expect("the synthetic extracted tree should create");
-        fs::write(&seeded_file, forward_edit.find).expect("the seeded file should write");
+        fs::write(&seeded_file, sections.join(SIBLING_EDIT_SEPARATOR))
+            .expect("the synthetic file should write");
     }
-    let exercised_file = mlx_c_directory.join(exercised_edit.path);
-    fs::write(&exercised_file, edit_body).expect("the synthetic target file should write");
     mlx_c_directory
 }
 
@@ -58,13 +77,37 @@ fn target_file_path(mlx_c_directory: &Path) -> PathBuf {
 }
 
 /// The edit that passes MLX's default `window_size` at MLX-C's attention
-/// call site, found by its path so the contracts follow the entry wherever
-/// it sits in the set.
+/// call site, found by its path and anchor fragment so it stays distinct from
+/// sibling edits in `mlx/c/fast.cpp`.
 fn attention_window_edit() -> &'static ForwardSourceEdit {
     MLX_C_FORWARD_SOURCE_EDITS
         .iter()
-        .find(|forward_edit| forward_edit.path == "mlx/c/fast.cpp")
+        .find(|forward_edit| {
+            forward_edit.path == "mlx/c/fast.cpp" && forward_edit.find.contains("mask_mode")
+        })
         .expect("the set carries the attention window_size edit")
+}
+
+/// The edit that passes MLX's default `state_at` and `intermediate_states` at
+/// MLX-C's `gated_delta_update` call site.
+fn gated_delta_update_edit() -> &'static ForwardSourceEdit {
+    MLX_C_FORWARD_SOURCE_EDITS
+        .iter()
+        .find(|forward_edit| {
+            forward_edit.path == "mlx/c/fast.cpp" && forward_edit.find.contains("mask.ctx")
+        })
+        .expect("the set carries the gated_delta_update edit")
+}
+
+/// The edit that passes MLX's default `global_scale` at MLX-C's
+/// `quantized_matmul` call site.
+fn quantized_matmul_edit() -> &'static ForwardSourceEdit {
+    MLX_C_FORWARD_SOURCE_EDITS
+        .iter()
+        .find(|forward_edit| {
+            forward_edit.path == "mlx/c/ops.cpp" && forward_edit.find.contains("std::string(mode)")
+        })
+        .expect("the set carries the quantized_matmul edit")
 }
 
 /// The edit that adds the `<format>` include to MLX-C's private I/O header.
@@ -261,8 +304,12 @@ fn should_pass_the_default_window_size_at_the_attention_call_site() {
         apply_outcome.is_some(),
         "the v0.8.0 call site must edit cleanly"
     );
-    let edited_call_site = fs::read_to_string(mlx_c_directory.join(attention_window_edit().path))
+    let edited_file = fs::read_to_string(mlx_c_directory.join(attention_window_edit().path))
         .expect("the edited file should still read");
+    let edited_call_site = edited_file
+        .split(SIBLING_EDIT_SEPARATOR)
+        .next()
+        .expect("the exercised section should be present");
     let argument_lines: Vec<&str> = edited_call_site.lines().map(str::trim).collect();
     // MLX v0.32.5's parameter order is queries, keys, values, scale,
     // window_size, mask_mode: the default must sit exactly between the two
@@ -393,5 +440,65 @@ fn should_fail_loudly_when_mlx_c_includes_format_in_its_own_place() {
         apply_outcome.is_none(),
         "a header that changed its include block must fail the build"
     );
+    let _ = fs::remove_dir_all(&mlx_c_directory);
+}
+
+#[test]
+fn should_pass_default_state_capture_args_in_gated_delta_update() {
+    let forward_edit = gated_delta_update_edit();
+    let mlx_c_directory = extracted_tree_with_edit_body(forward_edit, forward_edit.find);
+
+    assert!(apply_forward_source_edits(&mlx_c_directory).is_some());
+    let edited_source = fs::read_to_string(mlx_c_directory.join(forward_edit.path))
+        .expect("the edited fast.cpp should read");
+    assert!(edited_source.contains(forward_edit.replacement));
+    assert!(apply_forward_source_edits(&mlx_c_directory).is_some());
+    assert_eq!(
+        fs::read_to_string(mlx_c_directory.join(forward_edit.path)).unwrap(),
+        edited_source
+    );
+    let _ = fs::remove_dir_all(&mlx_c_directory);
+}
+
+#[test]
+fn should_fail_loudly_when_gated_delta_update_forwards_state_at_itself() {
+    let forward_edit = gated_delta_update_edit();
+    let caught_up = forward_edit.find.replace(
+        "mlx_stream_get_(s)));",
+        "state_at, intermediate_states, mlx_stream_get_(s)));",
+    );
+    let mlx_c_directory = extracted_tree_with_edit_body(forward_edit, &caught_up);
+
+    assert!(apply_forward_source_edits(&mlx_c_directory).is_none());
+    let _ = fs::remove_dir_all(&mlx_c_directory);
+}
+
+#[test]
+fn should_pass_default_global_scale_in_quantized_matmul() {
+    let forward_edit = quantized_matmul_edit();
+    let mlx_c_directory = extracted_tree_with_edit_body(forward_edit, forward_edit.find);
+
+    assert!(apply_forward_source_edits(&mlx_c_directory).is_some());
+    let edited_source = fs::read_to_string(mlx_c_directory.join(forward_edit.path))
+        .expect("the edited ops.cpp should read");
+    assert_eq!(edited_source, forward_edit.replacement);
+    assert!(apply_forward_source_edits(&mlx_c_directory).is_some());
+    assert_eq!(
+        fs::read_to_string(mlx_c_directory.join(forward_edit.path)).unwrap(),
+        edited_source
+    );
+    let _ = fs::remove_dir_all(&mlx_c_directory);
+}
+
+#[test]
+fn should_fail_loudly_when_quantized_matmul_forwards_global_scale_itself() {
+    let forward_edit = quantized_matmul_edit();
+    let caught_up = forward_edit.find.replace(
+        "mlx_stream_get_(s)));",
+        "global_scale, mlx_stream_get_(s)));",
+    );
+    let mlx_c_directory = extracted_tree_with_edit_body(forward_edit, &caught_up);
+
+    assert!(apply_forward_source_edits(&mlx_c_directory).is_none());
     let _ = fs::remove_dir_all(&mlx_c_directory);
 }

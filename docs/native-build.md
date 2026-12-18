@@ -49,7 +49,7 @@ If your project manages its own native image, such as a patched MLX fork, turn o
 
 ```toml
 [dependencies]
-mlx-bridge = { version = "0.32.5-alpha.2", default-features = false }
+mlx-bridge = { version = "0.33.0-alpha.1", default-features = false }
 ```
 
 Declarations, wrappers, and error handling are identical.
@@ -60,10 +60,10 @@ On macOS a static MLX needs these frameworks on your link line: `Metal`, `Founda
 
 | Component | Version |
 |---|---|
-| MLX | `v0.32.5` |
+| MLX | `v0.33.0` |
 | MLX-C | `v0.8.0` |
 
-The crate version names the verified MLX release. MLX-C `v0.8.0` was released against MLX `v0.32.4`; until an MLX-C release pairs with `v0.32.5`, the build applies small reviewed edits to the MLX-C sources so they compile against the newer MLX, without changing any C declaration. MLX's tests and examples are not compiled, because consumers only link the library.
+The crate version names the verified MLX release. MLX-C `v0.8.0` was released against MLX `v0.32.4`; until an MLX-C release pairs with `v0.33.0`, the build applies small reviewed edits to the MLX-C sources so they compile against the newer MLX, without changing any C declaration. MLX's tests and examples are not compiled, because consumers only link the library.
 
 ## Environment variables
 

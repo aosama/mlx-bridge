@@ -453,6 +453,15 @@ impl MlxBindingsContext {
         })
     }
 
+    /// Tests whether the sign bit is set for each element of a non-complex array
+    /// (MLX `signbit`, via the gap shim `mlxrs_signbit`).
+    pub fn signbit(&self, a: &MlxArray) -> Result<MlxArray, MlxCError> {
+        self.output_array("apply MLX signbit", |output, stream| {
+            // SAFETY: Inputs and stream are live and output is uniquely writable.
+            unsafe { raw::mlxrs_signbit(output, a.raw(), stream) }
+        })
+    }
+
     /// Applies MLX-C `mlx_sinh` on this context's stream.
     pub fn sinh(&self, a: &MlxArray) -> Result<MlxArray, MlxCError> {
         self.output_array("apply MLX sinh", |output, stream| {

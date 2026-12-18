@@ -113,6 +113,47 @@ impl MlxBindingsContext {
             }
         })
     }
+
+    /// Builds an NVFP4 matrix multiplication with an optional scalar `float32`
+    /// `global_scale` (via the gap shim `mlxrs_quantized_matmul_scaled`).
+    pub fn quantized_matmul_nvfp4_with_global_scale(
+        &self,
+        activations: &MlxArray,
+        quantized_weights: &MlxArray,
+        scales: &MlxArray,
+        transpose_weights: bool,
+        global_scale: Option<&MlxArray>,
+    ) -> Result<MlxArray, MlxCError> {
+        const OPERATION: &str = "build scaled NVFP4 quantized matmul";
+        validate_nvfp4_quantized_matmul(
+            activations,
+            quantized_weights,
+            scales,
+            transpose_weights,
+            OPERATION,
+        )?;
+        let raw_global_scale = global_scale.map_or_else(MlxArray::empty_raw, MlxArray::raw);
+        self.output_array(OPERATION, |output, stream| {
+            // SAFETY: Array and stream handles are live, NVFP4 has no affine bias,
+            // an absent global scale uses the empty handle convention, scalar
+            // options are copied, the mode is static, and output is unique.
+            unsafe {
+                raw::mlxrs_quantized_matmul_scaled(
+                    output,
+                    activations.raw(),
+                    quantized_weights.raw(),
+                    scales.raw(),
+                    MlxArray::empty_raw(),
+                    transpose_weights,
+                    required_int(NVFP4_GROUP_SIZE),
+                    required_int(NVFP4_BITS),
+                    c"nvfp4".as_ptr(),
+                    raw_global_scale,
+                    stream,
+                )
+            }
+        })
+    }
 }
 
 fn validate_nvfp4_source_weights(

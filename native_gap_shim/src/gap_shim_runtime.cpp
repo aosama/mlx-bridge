@@ -71,9 +71,25 @@ extern "C" int mlxrs_config_scope_new(
     const int* values,
     size_t values_num) {
   try {
+    // MLX v0.33.0 changed ConfigDict from std::unordered_map to
+    // std::vector<std::pair<std::string, int>> and scans forward for the first
+    // matching key. Update in place so repeated names keep last-value-wins
+    // semantics matching MlxConfigScope::new's contract.
     mlx::core::config::ConfigDict scoped_values;
+    scoped_values.reserve(values_num);
     for (size_t value_index = 0; value_index < values_num; ++value_index) {
-      scoped_values[shim_config_name(names[value_index])] = values[value_index];
+      const char* config_name = shim_config_name(names[value_index]);
+      bool was_updated = false;
+      for (auto& existing : scoped_values) {
+        if (existing.first == config_name) {
+          existing.second = values[value_index];
+          was_updated = true;
+          break;
+        }
+      }
+      if (!was_updated) {
+        scoped_values.emplace_back(config_name, values[value_index]);
+      }
     }
     // The scope stays registered for exactly as long as this object lives;
     // freeing it is what removes the values from the thread.

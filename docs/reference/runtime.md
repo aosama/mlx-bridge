@@ -28,7 +28,7 @@ pub fn config_get(name: &str, default_value: i32) -> Result<i32, MlxCError>
 
 Reads a configuration value, or `default_value` when nothing sets it.
 
-MLX records the answer of the first read of a name, environment or default, as that name's process value, so later reads of the same name return it even with a different default.
+MLX caches an environment or default answer on the calling thread's first read of a name until `config_update` advances the global generation, so repeated reads with a different default keep returning the first answer while a `config_update` propagates across threads that already read the key.
 
 **Errors:** Fails when `name` contains a NUL byte or MLX rejects the lookup.
 

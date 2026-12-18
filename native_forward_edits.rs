@@ -77,6 +77,51 @@ pub const MLX_C_FORWARD_SOURCE_EDITS: &[ForwardSourceEdit] = &[
         replacement: "#include <format>\n#include <iostream>\n#include <streambuf>\n",
         drop_with: "an MLX-C release whose mlx/c/private/io.h includes <format> itself",
     },
+    // MLX v0.33.0 inserted `std::optional<int> state_at = std::nullopt` and
+    // `bool intermediate_states = false` before `StreamOrDevice s` in
+    // fast::gated_delta_update, so MLX-C v0.8.0's positional call hands a
+    // Stream to state_at and stops compiling. Passing MLX's own defaults keeps
+    // mlx_fast_gated_delta_update at its v0.8.0 signature; state capture
+    // reaches Rust through the gap shim without changing the bound C surface.
+    ForwardSourceEdit {
+        path: "mlx/c/fast.cpp",
+        find: r#"            (mask.ctx ? std::make_optional(mlx_array_get_(mask))
+                      : std::nullopt),
+            mlx_stream_get_(s)));"#,
+        replacement: r#"            (mask.ctx ? std::make_optional(mlx_array_get_(mask))
+                      : std::nullopt),
+            std::nullopt, // state_at: MLX's default, final state only
+            false, // intermediate_states: MLX's default, final state only
+            mlx_stream_get_(s)));"#,
+        drop_with: "an MLX-C release whose mlx_fast_gated_delta_update \
+                    forwards state_at and intermediate_states itself",
+    },
+    // MLX v0.33.0 inserted `const std::optional<array>& global_scale =
+    // std::nullopt` before `StreamOrDevice s` in quantized_matmul, so MLX-C
+    // v0.8.0's positional call hands a Stream to global_scale. Passing
+    // std::nullopt keeps mlx_quantized_matmul at its v0.8.0 signature; the
+    // anchor includes `transpose,` so it matches quantized_matmul alone among
+    // ops.cpp's mode-taking calls. Scaled calls reach Rust through the gap shim.
+    ForwardSourceEdit {
+        path: "mlx/c/ops.cpp",
+        find: r#"            transpose,
+            (group_size.has_value ? std::make_optional<int>(group_size.value)
+                                  : std::nullopt),
+            (bits.has_value ? std::make_optional<int>(bits.value)
+                            : std::nullopt),
+            std::string(mode),
+            mlx_stream_get_(s)));"#,
+        replacement: r#"            transpose,
+            (group_size.has_value ? std::make_optional<int>(group_size.value)
+                                  : std::nullopt),
+            (bits.has_value ? std::make_optional<int>(bits.value)
+                            : std::nullopt),
+            std::string(mode),
+            std::nullopt, // global_scale: MLX's default, unscaled
+            mlx_stream_get_(s)));"#,
+        drop_with: "an MLX-C release whose mlx_quantized_matmul \
+                    forwards global_scale itself",
+    },
 ];
 
 /// Applies the forward edit set to the extracted MLX-C tree. Idempotent: a
